@@ -46,9 +46,24 @@ def test_settings_persistence_and_websocket(
     async def noop_pvpc() -> None:
         app_mod.external._pvpc_raw = None
 
+    async def noop_rss() -> None:
+        app_mod.external.rss = {
+            "title": "Dev Video Notes",
+            "items": [
+                {
+                    "title": "Post 1",
+                    "summary": "Resumen 1",
+                    "link": "https://example.com/1",
+                    "published": "2026-12-02",
+                    "has_audio": True,
+                }
+            ],
+        }
+
     monkeypatch.setattr(app_mod.external, "refresh_weather", noop_weather)
     monkeypatch.setattr(app_mod.external, "refresh_air", noop_air)
     monkeypatch.setattr(app_mod.external, "refresh_pvpc", noop_pvpc)
+    monkeypatch.setattr(app_mod.external, "refresh_rss", noop_rss)
 
     with TestClient(app_mod.app) as client:
         assert client.get("/").status_code == 200
@@ -63,7 +78,7 @@ def test_settings_persistence_and_websocket(
             units="F",
             rotation_enabled=False,
             rotation_seconds=25,
-            active_page=1,
+            active_page=3,
         )
         updated.cards.pvpc = False
 
@@ -89,13 +104,15 @@ def test_settings_persistence_and_websocket(
             "weather",
             "air",
             "pvpc",
+            "rss",
             "settings",
         ):
             assert key in msg
         assert msg["settings"]["units"] == "F"
-        assert msg["settings"]["active_page"] == 1
+        assert msg["settings"]["active_page"] == 3
         assert msg["weather"]["temp"] == 14.0
         assert msg["air"]["aqi"] == 25
+        assert msg["rss"]["title"] == "Dev Video Notes"
 
     # Re-opening app lifespan reloads persisted settings from disk
     with TestClient(app_mod.app) as client:

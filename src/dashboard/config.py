@@ -24,6 +24,7 @@ class Cards(BaseModel):
     weather: bool = True
     air: bool = True
     pvpc: bool = True
+    rss: bool = True
 
 
 class Settings(BaseModel):
@@ -33,7 +34,7 @@ class Settings(BaseModel):
     units: Literal["C", "F"] = "C"
     rotation_enabled: bool = True
     rotation_seconds: int = Field(default=15, ge=5, le=120)
-    active_page: int = Field(default=0, ge=0, le=2)
+    active_page: int = Field(default=0, ge=0, le=3)
     cards: Cards = Field(default_factory=Cards)
 
 

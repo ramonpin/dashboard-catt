@@ -115,6 +115,25 @@
   .pvpc-stats b { color: #e6edf3; font-variant-numeric: tabular-nums; }
   #pvpc-chart { width: 100%; height: 14vmin; margin-top: 1vmin; display: block; }
 
+  /* RSS page */
+  .rss-wrap {
+    display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr);
+    gap: 2vmin; min-height: 0; min-width: 0; height: 100%;
+  }
+  .rss-item { justify-content: flex-start; gap: 1.2vmin; }
+  .rss-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 2.2vmin; color: #58a6ff; font-weight: 600;
+  }
+  .rss-title {
+    margin: 0; font-size: 3.2vmin; line-height: 1.2; color: #e6edf3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .rss-summary {
+    margin: 0; font-size: 2.45vmin; line-height: 1.38; color: #b1bac4;
+    display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
   #status { font-size: 2.4vmin; color: #f85149; }
   #status.ok { color: #2ea043; }
   #empty-msg {
@@ -260,6 +279,10 @@
     </section>
   </div>
 
+  <div class="page" id="page-3" data-name="Noticias" hidden>
+    <section class="rss-wrap" id="card-rss"></section>
+  </div>
+
   <div id="empty-msg" hidden>Sin tarjetas activas (configura en /admin)</div>
 </main>
 <script>
@@ -278,7 +301,8 @@ const POLLEN_NAMES = {
 const PAGE_CARDS = [
   ["cpu", "mem", "temp", "system"],
   ["disk", "net"],
-  ["weather", "air", "pvpc"]
+  ["weather", "air", "pvpc"],
+  ["rss"]
 ];
 
 const gib = b => (b / 2**30).toFixed(1) + " GiB";
@@ -449,14 +473,73 @@ function renderPvpcChart(pvpc) {
   });
 }
 
-let enabledPages = [0, 1, 2];
+let enabledPages = [0, 1, 2, 3];
 let shownPage = 0;
 let rotTimer = null;
 let rotSig = "";
 
+function madridIsoDate(offsetDays = 0) {
+  const dt = new Date(Date.now() + offsetDays * 86400000);
+  return dt.toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+}
+
+function fmtRssDate(isoDate) {
+  if (!isoDate) return "";
+  if (isoDate === madridIsoDate(0)) return "Hoy";
+  if (isoDate === madridIsoDate(-1)) return "Ayer";
+  const dt = new Date(isoDate + "T12:00:00");
+  return dt.toLocaleDateString("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "short" });
+}
+
+function renderRss(rss) {
+  const wrap = $("card-rss");
+  wrap.replaceChildren();
+  const title = rss?.title || "Noticias";
+  $("page-3").dataset.name = title;
+  if (shownPage === 3 && enabledPages.length > 1) $("page-name").textContent = title;
+
+  const items = rss?.items || [];
+  if (items.length === 0) {
+    const empty = document.createElement("article");
+    empty.className = "card";
+    empty.style.gridColumn = "1 / -1";
+    empty.style.gridRow = "1 / -1";
+    empty.style.alignItems = "center";
+    const msg = document.createElement("div");
+    msg.className = "sub";
+    msg.textContent = "Cargando publicaciones…";
+    empty.appendChild(msg);
+    wrap.appendChild(empty);
+    return;
+  }
+
+  for (const item of items.slice(0, 4)) {
+    const art = document.createElement("article");
+    art.className = "card rss-item";
+    const meta = document.createElement("div");
+    meta.className = "rss-meta";
+    const dt = document.createElement("span");
+    dt.textContent = fmtRssDate(item.published);
+    const badge = document.createElement("span");
+    badge.textContent = item.has_audio ? "🎧" : "";
+    meta.append(dt, badge);
+
+    const h = document.createElement("h3");
+    h.className = "rss-title";
+    h.textContent = item.title;
+
+    const p = document.createElement("p");
+    p.className = "rss-summary";
+    p.textContent = item.summary;
+
+    art.append(meta, h, p);
+    wrap.appendChild(art);
+  }
+}
+
 function showPage(idx) {
   shownPage = idx;
-  for (let p = 0; p < 3; p++) $("page-" + p).hidden = (p !== idx);
+  for (let p = 0; p < PAGE_CARDS.length; p++) $("page-" + p).hidden = (p !== idx);
 
   const nav = $("page-nav");
   if (enabledPages.length > 1) {
@@ -479,7 +562,7 @@ function showPage(idx) {
 function updatePages(s) {
   const cards = s.cards;
   enabledPages = [];
-  for (let p = 0; p < 3; p++) {
+  for (let p = 0; p < PAGE_CARDS.length; p++) {
     let visibleCount = 0;
     for (const k of PAGE_CARDS[p]) {
       const vis = Boolean(cards[k]);
@@ -635,6 +718,9 @@ function render(d) {
     $("pvpc-max").textContent = `${pvpc.max.toFixed(3)} (${String(pvpc.max_hour).padStart(2, "0")}h)`;
     renderPvpcChart(pvpc);
   }
+
+  // Page 3: RSS
+  renderRss(d.rss);
 }
 
 function connect() {

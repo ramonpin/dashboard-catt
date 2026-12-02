@@ -50,6 +50,7 @@
       <option value="0">Rendimiento</option>
       <option value="1">Disco y Red</option>
       <option value="2">Madrid y Entorno</option>
+      <option value="3">Noticias (RSS)</option>
     </select></label>
   </fieldset>
   <fieldset>
@@ -66,6 +67,8 @@
     <label>Tiempo en Madrid <input type="checkbox" id="weather"></label>
     <label>Calidad del aire y polen <input type="checkbox" id="air"></label>
     <label>Precio de la luz (PVPC) <input type="checkbox" id="pvpc"></label>
+    <h3>Noticias</h3>
+    <label>Resumen RSS <input type="checkbox" id="rss"></label>
   </fieldset>
 </form>
 <fieldset>
@@ -75,7 +78,7 @@
 <div id="msg"></div>
 <script>
 const $ = id => document.getElementById(id);
-const CARDS = ["cpu", "mem", "temp", "system", "disk", "net", "weather", "air", "pvpc"];
+const CARDS = ["cpu", "mem", "temp", "system", "disk", "net", "weather", "air", "pvpc", "rss"];
 
 function syncRotationUi() {
   $("active_page").disabled = $("rotation_enabled").checked;

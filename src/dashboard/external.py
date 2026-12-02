@@ -1,8 +1,12 @@
-"""External data fetchers and parsers (Open-Meteo weather/air + REE PVPC)."""
+"""External data fetchers and parsers (Open-Meteo weather/air, REE PVPC, and RSS)."""
 
 import asyncio
+import html
 import logging
-from datetime import datetime, timedelta
+import re
+import xml.etree.ElementTree as ET
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -14,6 +18,9 @@ MADRID_TZ = ZoneInfo("Europe/Madrid")
 WEATHER_TTL = 600.0
 AIR_TTL = 1800.0
 PVPC_TTL = 1800.0
+RSS_TTL = 900.0
+RSS_MAX_ITEMS = 4
+RSS_URL = "https://ramonpin.github.io/news-share/feed.xml"
 HTTP_HEADERS = {"User-Agent": "dashboard-catt/0.1"}
 
 WEATHER_URL = (
@@ -207,6 +214,57 @@ def pvpc_view(
     }
 
 
+def _clean_text(raw: str | None) -> str:
+    text = re.sub(r"<[^>]+>", " ", html.unescape(raw or ""))
+    return " ".join(text.split())
+
+
+def _parse_pub_date(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    try:
+        dt = parsedate_to_datetime(raw.strip())
+    except TypeError, ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(MADRID_TZ).strftime("%Y-%m-%d")
+
+
+def parse_rss(xml_text: str, limit: int = RSS_MAX_ITEMS) -> dict[str, Any]:
+    """Parse an RSS 2.0 XML feed into feed title and the latest `limit` items."""
+    root = ET.fromstring(xml_text)
+    channel = root.find("channel")
+    if channel is None:
+        raise ValueError("Missing <channel> in RSS feed")
+    feed_title = _clean_text(channel.findtext("title")) or "Noticias"
+
+    items: list[dict[str, Any]] = []
+    for item in channel.findall("item"):
+        title = _clean_text(item.findtext("title"))
+        if not title:
+            continue
+        summary = _clean_text(item.findtext("description"))
+        link = (item.findtext("link") or "").strip() or None
+        published = _parse_pub_date(item.findtext("pubDate"))
+        has_audio = any(
+            (enc.get("type") or "").startswith("audio/")
+            for enc in item.findall("enclosure")
+        )
+        items.append(
+            {
+                "title": title,
+                "summary": summary,
+                "link": link,
+                "published": published,
+                "has_audio": has_audio,
+            }
+        )
+        if len(items) >= limit:
+            break
+    return {"title": feed_title, "items": items}
+
+
 def _seconds_until_next_midnight(now: datetime | None = None) -> float:
     now_madrid = (now or datetime.now(MADRID_TZ)).astimezone(MADRID_TZ)
     next_day = (now_madrid + timedelta(days=1)).replace(
@@ -216,12 +274,13 @@ def _seconds_until_next_midnight(now: datetime | None = None) -> float:
 
 
 class ExternalDataStore:
-    """Background cache for Madrid weather, air quality, and REE PVPC prices."""
+    """Background cache for Madrid weather, air quality, REE PVPC, and RSS feed."""
 
     def __init__(self) -> None:
         self.weather: dict[str, Any] | None = None
         self.air: dict[str, Any] | None = None
         self._pvpc_raw: dict[str, Any] | None = None
+        self.rss: dict[str, Any] | None = None
 
     async def refresh_weather(self) -> None:
         """Fetch Madrid forecast from Open-Meteo; keep previous value on error."""
@@ -254,6 +313,16 @@ class ExternalDataStore:
         except (httpx2.HTTPError, KeyError, ValueError, IndexError) as exc:
             log.warning("Error actualizando precios PVPC: %s", exc)
 
+    async def refresh_rss(self) -> None:
+        """Fetch the RSS feed and keep the latest items; preserve previous on error."""
+        try:
+            async with httpx2.AsyncClient(timeout=10, headers=HTTP_HEADERS) as client:
+                r = await client.get(RSS_URL)
+                r.raise_for_status()
+                self.rss = parse_rss(r.text)
+        except (httpx2.HTTPError, ET.ParseError, ValueError) as exc:
+            log.warning("Error actualizando el feed RSS: %s", exc)
+
     async def weather_loop(self) -> None:
         while True:
             await self.refresh_weather()
@@ -270,10 +339,16 @@ class ExternalDataStore:
             delay = min(PVPC_TTL, _seconds_until_next_midnight())
             await asyncio.sleep(delay)
 
+    async def rss_loop(self) -> None:
+        while True:
+            await self.refresh_rss()
+            await asyncio.sleep(RSS_TTL)
+
     def snapshot(self) -> dict[str, Any]:
         """Return current external data ready to merge into WebSocket payloads."""
         return {
             "weather": self.weather,
             "air": self.air,
             "pvpc": pvpc_view(self._pvpc_raw),
+            "rss": self.rss,
         }

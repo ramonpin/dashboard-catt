@@ -1,8 +1,8 @@
 # dashboard-catt
 
-Web dashboard that shows real-time machine metrics and Madrid environment data
-across 3 auto-rotating pages. It updates over WebSockets and can be cast
-full-screen to any device supported by
+Web dashboard that shows real-time machine metrics, Madrid environment data, and
+RSS feed summaries across 4 auto-rotating pages. It updates over WebSockets and
+can be cast full-screen to any device supported by
 [`catt`](https://github.com/skorokithakis/catt) (Chromecast, Google TV, etc.).
 
 ## Requirements
@@ -55,6 +55,8 @@ in a browser.
 3. **Madrid y Entorno**: Extended Madrid weather (hourly +3/+6/+9/+12h and 3-day
    forecast, rain probability, UV, sunrise/sunset), European Air Quality Index +
    pollen, and Spanish PVPC hourly electricity prices with a 24h bar chart.
+4. **Noticias (RSS)**: 2×2 summary of the latest 4 posts from
+   `https://ramonpin.github.io/news-share/feed.xml` (refreshed every 15 min).
 
 Pages with no enabled cards are skipped automatically; page rotation and fixed
 page selection can be configured in `/admin`.
@@ -66,7 +68,7 @@ page selection can be configured in `/admin`.
   ([`admin.html`](src/dashboard/static/admin.html)).
 - `WS /ws` pushes a unified JSON snapshot from a single background sampler on
   the configured interval (`cpu`, `cpu_per_core`, `mem_*`, `temp`, `disk`,
-  `net`, `system`, `history`, `weather`, `air`, `pvpc`, `settings`).
+  `net`, `system`, `history`, `weather`, `air`, `pvpc`, `rss`, `settings`).
 - System metrics are collected with `psutil`. Missing sensors or I/O counters
   fall back cleanly to `n/d`.
 - External data requires no API keys:
@@ -76,6 +78,8 @@ page selection can be configured in `/admin`.
   - Electricity prices (PVPC): Red Eléctrica de España
     ([`apidatos.ree.es`](https://apidatos.ree.es/)) (every 30 min + midnight
     rollover).
+  - RSS summary: `https://ramonpin.github.io/news-share/feed.xml` (every 15
+    min).
 
 ## Development
 

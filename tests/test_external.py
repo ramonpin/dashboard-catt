@@ -1,11 +1,18 @@
 """Tests for Open-Meteo weather/air quality and REE PVPC parsers."""
 
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from dashboard.external import parse_air_quality, parse_pvpc, parse_weather, pvpc_view
+from dashboard.external import (
+    parse_air_quality,
+    parse_pvpc,
+    parse_rss,
+    parse_weather,
+    pvpc_view,
+)
 
 MADRID_TZ = ZoneInfo("Europe/Madrid")
 
@@ -142,3 +149,55 @@ def test_parse_pvpc_and_dynamic_hour_and_dst() -> None:
 def test_parse_pvpc_missing_series_raises() -> None:
     with pytest.raises(KeyError):
         parse_pvpc({"included": []}, "2026-12-02")
+
+
+def test_parse_rss_items_limit_and_cleanup() -> None:
+    xml_doc = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0">
+      <channel>
+        <title>Dev Video Notes</title>
+        <item>
+          <title>Entrada &amp; Uno</title>
+          <link>https://example.com/1</link>
+          <pubDate>Wed, 02 Dec 2026 23:30:00 +0000</pubDate>
+          <description>&lt;p&gt;Resumen &lt;b&gt;con HTML&lt;/b&gt;   y espacios.&lt;/p&gt;</description>
+          <enclosure url="https://example.com/1.mp3" length="100" type="audio/mpeg" />
+        </item>
+        <item>
+          <title>Entrada Dos</title>
+          <link>https://example.com/2</link>
+          <pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+          <description>Sin audio.</description>
+        </item>
+        <item>
+          <title>Entrada Tres</title>
+          <description>Tercera.</description>
+        </item>
+        <item>
+          <title>Entrada Cuatro</title>
+          <description>Cuarta.</description>
+        </item>
+        <item>
+          <title>Entrada Cinco</title>
+          <description>No debería salir.</description>
+        </item>
+      </channel>
+    </rss>"""
+
+    parsed = parse_rss(xml_doc)
+    assert parsed["title"] == "Dev Video Notes"
+    assert len(parsed["items"]) == 4
+    first = parsed["items"][0]
+    assert first["title"] == "Entrada & Uno"
+    assert first["summary"] == "Resumen con HTML y espacios."
+    assert first["published"] == "2026-12-03"  # 23:30 UTC -> 00:30 CET
+    assert first["has_audio"] is True
+    assert parsed["items"][1]["has_audio"] is False
+    assert parsed["items"][2]["published"] is None
+
+
+def test_parse_rss_invalid_raises() -> None:
+    with pytest.raises(ET.ParseError):
+        parse_rss("<not-closed>")
+    with pytest.raises(ValueError):
+        parse_rss("<rss version='2.0'></rss>")

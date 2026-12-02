@@ -59,6 +59,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         asyncio.create_task(external.weather_loop()),
         asyncio.create_task(external.air_loop()),
         asyncio.create_task(external.pvpc_loop()),
+        asyncio.create_task(external.rss_loop()),
     ]
     do_cast, port, device = config_from_env()
     cast = asyncio.create_task(cast_when_ready(port, device)) if do_cast else None

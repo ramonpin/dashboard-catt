@@ -53,6 +53,7 @@ def test_load_partial_legacy_json_uses_new_defaults(tmp_path: Path) -> None:
     assert loaded.cards.mem is True
     assert loaded.cards.pvpc is True
     assert loaded.cards.disk is True
+    assert loaded.cards.rss is True
 
 
 def test_settings_validation_bounds() -> None:
@@ -61,7 +62,7 @@ def test_settings_validation_bounds() -> None:
     with pytest.raises(ValidationError):
         Settings(rotation_seconds=2)
     with pytest.raises(ValidationError):
-        Settings(active_page=3)
+        Settings(active_page=4)
 
 
 def test_default_config_path_respects_env(
