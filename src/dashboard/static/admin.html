@@ -8,18 +8,21 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; padding: 20px; background: #0d1117; color: #e6edf3;
-    font-family: system-ui, sans-serif; max-width: 480px; margin-inline: auto; }
+    font-family: system-ui, sans-serif; max-width: 520px; margin-inline: auto; }
   h1 { font-size: 1.4rem; }
   fieldset { border: 1px solid #30363d; border-radius: 12px; margin: 0 0 16px; padding: 14px; }
   legend { color: #8b949e; padding: 0 6px; }
+  h3 { margin: 12px 0 4px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: #8b949e; }
+  h3:first-of-type { margin-top: 2px; }
   label { display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 0; font-size: 1.1rem; }
-  input[type=checkbox] { width: 26px; height: 26px; }
+    padding: 10px 0; font-size: 1.05rem; }
+  input[type=checkbox] { width: 24px; height: 24px; }
   input[type=range] { flex: 1; margin: 0 12px; }
-  select { font-size: 1.1rem; padding: 8px; background: #161b22; color: inherit;
+  select { font-size: 1.05rem; padding: 8px; background: #161b22; color: inherit;
     border: 1px solid #30363d; border-radius: 8px; }
+  select:disabled { opacity: .5; }
   button { width: 100%; font-size: 1.1rem; padding: 14px; border: 0; border-radius: 10px;
-    background: #da3633; color: #fff; }
+    background: #da3633; color: #fff; cursor: pointer; }
   button:disabled { opacity: .5; }
   #msg { height: 1.4em; color: #2ea043; text-align: center; }
   #msg.err { color: #f85149; }
@@ -39,11 +42,30 @@
       <option value="F">Fahrenheit (°F)</option></select></label>
   </fieldset>
   <fieldset>
+    <legend>Rotación de páginas</legend>
+    <label>Rotación automática <input type="checkbox" id="rotation_enabled"></label>
+    <label>Segundos por página <input type="range" id="rotation_seconds" min="5" max="120" step="1">
+      <span id="rotation_seconds-v"></span></label>
+    <label>Página fija <select id="active_page">
+      <option value="0">Rendimiento</option>
+      <option value="1">Disco y Red</option>
+      <option value="2">Madrid y Entorno</option>
+    </select></label>
+  </fieldset>
+  <fieldset>
     <legend>Tarjetas visibles</legend>
+    <h3>Rendimiento</h3>
     <label>CPU <input type="checkbox" id="cpu"></label>
     <label>Memoria <input type="checkbox" id="mem"></label>
     <label>Temperatura CPU <input type="checkbox" id="temp"></label>
+    <label>Sistema y procesos <input type="checkbox" id="system"></label>
+    <h3>Disco y Red</h3>
+    <label>Disco (/) <input type="checkbox" id="disk"></label>
+    <label>Red <input type="checkbox" id="net"></label>
+    <h3>Madrid y Entorno</h3>
     <label>Tiempo en Madrid <input type="checkbox" id="weather"></label>
+    <label>Calidad del aire y polen <input type="checkbox" id="air"></label>
+    <label>Precio de la luz (PVPC) <input type="checkbox" id="pvpc"></label>
   </fieldset>
 </form>
 <fieldset>
@@ -53,27 +75,48 @@
 <div id="msg"></div>
 <script>
 const $ = id => document.getElementById(id);
-const CARDS = ["cpu", "mem", "temp", "weather"];
+const CARDS = ["cpu", "mem", "temp", "system", "disk", "net", "weather", "air", "pvpc"];
+
+function syncRotationUi() {
+  $("active_page").disabled = $("rotation_enabled").checked;
+}
 
 function fill(s) {
-  $("interval").value = s.interval; $("interval-v").textContent = s.interval + " s";
+  $("interval").value = s.interval;
+  $("interval-v").textContent = s.interval + " s";
   $("units").value = s.units;
+  $("rotation_enabled").checked = s.rotation_enabled;
+  $("rotation_seconds").value = s.rotation_seconds;
+  $("rotation_seconds-v").textContent = s.rotation_seconds + " s";
+  $("active_page").value = String(s.active_page);
   for (const k of CARDS) $(k).checked = s.cards[k];
+  syncRotationUi();
 }
 
 async function save() {
+  syncRotationUi();
   const body = {
-    interval: Number($("interval").value), units: $("units").value,
+    interval: Number($("interval").value),
+    units: $("units").value,
+    rotation_enabled: $("rotation_enabled").checked,
+    rotation_seconds: Number($("rotation_seconds").value),
+    active_page: Number($("active_page").value),
     cards: Object.fromEntries(CARDS.map(k => [k, $(k).checked])),
   };
   $("interval-v").textContent = body.interval + " s";
+  $("rotation_seconds-v").textContent = body.rotation_seconds + " s";
   try {
-    const r = await fetch("/api/settings", {method: "PUT",
-      headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const r = await fetch("/api/settings", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
     if (!r.ok) throw new Error(r.status);
-    $("msg").className = ""; $("msg").textContent = "Guardado ✓";
+    $("msg").className = "";
+    $("msg").textContent = "Guardado ✓";
   } catch (e) {
-    $("msg").className = "err"; $("msg").textContent = "Error al guardar";
+    $("msg").className = "err";
+    $("msg").textContent = "Error al guardar";
   }
 }
 
@@ -82,15 +125,18 @@ $("shutdown").addEventListener("click", async () => {
   $("shutdown").disabled = true;
   try {
     await fetch("/api/shutdown", {method: "POST"});
-    $("msg").className = ""; $("msg").textContent = "Servidor apagándose…";
+    $("msg").className = "";
+    $("msg").textContent = "Servidor apagándose…";
   } catch (e) {
     $("shutdown").disabled = false;
-    $("msg").className = "err"; $("msg").textContent = "Error al apagar";
+    $("msg").className = "err";
+    $("msg").textContent = "Error al apagar";
   }
 });
 
 $("f").addEventListener("change", save);
 $("interval").addEventListener("input", () => $("interval-v").textContent = $("interval").value + " s");
+$("rotation_seconds").addEventListener("input", () => $("rotation_seconds-v").textContent = $("rotation_seconds").value + " s");
 fetch("/api/settings").then(r => r.json()).then(fill);
 </script>
 </body>

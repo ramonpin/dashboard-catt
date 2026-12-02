@@ -1,12 +1,15 @@
 default: check
 
-check: lint typecheck
+check: lint typecheck test
 
 typecheck:
     uv run ty check
 
 lint:
     uv run ruff check
+
+test:
+    uv run pytest
 
 fmt:
     uv run ruff format

@@ -21,11 +21,17 @@ def main() -> None:
     parser.add_argument(
         "--no-cast", action="store_true", help="No enviar el dashboard al dispositivo"
     )
+    parser.add_argument(
+        "--config",
+        help="Ruta al archivo JSON de configuración",
+    )
     args = parser.parse_args()
 
     os.environ["DASHBOARD_CAST"] = "0" if args.no_cast else "1"
     os.environ["DASHBOARD_PORT"] = str(args.port)
     os.environ["DASHBOARD_CAST_DEVICE"] = args.device or ""
+    if args.config:
+        os.environ["DASHBOARD_CONFIG"] = args.config
     uvicorn.run("dashboard.app:app", host=args.host, port=args.port)
 
 

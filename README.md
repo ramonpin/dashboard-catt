@@ -1,7 +1,7 @@
 # dashboard-catt
 
-Web dashboard that shows the machine's CPU, memory and temperature in real time,
-plus the weather in Madrid. It updates itself over WebSockets and can be cast
+Web dashboard that shows real-time machine metrics and Madrid environment data
+across 3 auto-rotating pages. It updates over WebSockets and can be cast
 full-screen to any device supported by
 [`catt`](https://github.com/skorokithakis/catt) (Chromecast, Google TV, etc.).
 
@@ -22,7 +22,7 @@ uv sync
 
 ```sh
 just run
-# or: uv run python -m dashboard [--port 8000] [-d "Living room"] [--no-cast]
+# or: uv run python -m dashboard [--port 8000] [-d "Living room"] [--no-cast] [--config path/to/settings.json]
 ```
 
 The program is self-contained: it starts the server (port 8000, reachable from
@@ -33,7 +33,11 @@ apart.
 
 - `-d`, `--device`: device name or IP, instead of the default one.
 - `--no-cast`: server only, no casting.
-- It can be shut down cleanly from `/admin` (the "Apagar servidor" button).
+- `--config`: path to the JSON settings file (defaults to
+  `${XDG_CONFIG_HOME:-~/.config}/dashboard-catt/settings.json`).
+- Settings edited from `/admin` (refresh interval, °C/°F units, page rotation,
+  visible cards) are persisted to disk and applied live over WebSocket.
+- The server can be shut down cleanly from `/admin` ("Apagar servidor").
 - You can list devices with `catt scan` and set the default with
   `catt set_default "Living room"`.
 
@@ -41,34 +45,65 @@ The machine's local IP is used so the device can reach the server, so the port
 must not be blocked by the firewall. You can also open <http://localhost:8000/>
 in a browser.
 
+## Dashboard Pages
+
+1. **Rendimiento**: CPU (with sparkline), Memory (with sparkline), CPU
+   Temperature (with sparkline), and System (uptime, load average, top 3 CPU and
+   memory processes).
+2. **Disco y Red**: Root disk usage + live read/write throughput, and live
+   network download/upload speeds + totals + local IP.
+3. **Madrid y Entorno**: Extended Madrid weather (hourly +3/+6/+9/+12h and 3-day
+   forecast, rain probability, UV, sunrise/sunset), European Air Quality Index +
+   pollen, and Spanish PVPC hourly electricity prices with a 24h bar chart.
+
+Pages with no enabled cards are skipped automatically; page rotation and fixed
+page selection can be configured in `/admin`.
+
 ## How it works
 
-- `GET /` serves the page ([`index.html`](src/dashboard/static/index.html)).
-- `WS /ws` sends a JSON message every 2 s with `cpu`, `cpu_per_core`,
-  `mem_percent`, `mem_used`, `mem_total`, `temp` and `weather`.
-- System metrics are read with `psutil`. If there are no temperature sensors,
-  the card shows "n/d" (not available).
-- The Madrid weather comes from [Open-Meteo](https://open-meteo.com/) (no API
-  key), refreshed in the background every 10 minutes.
-- The UI reconnects automatically if the WebSocket is lost and scales to the
-  screen size.
+- `GET /` serves the dashboard ([`index.html`](src/dashboard/static/index.html))
+  and `GET /admin` serves the settings page
+  ([`admin.html`](src/dashboard/static/admin.html)).
+- `WS /ws` pushes a unified JSON snapshot from a single background sampler on
+  the configured interval (`cpu`, `cpu_per_core`, `mem_*`, `temp`, `disk`,
+  `net`, `system`, `history`, `weather`, `air`, `pvpc`, `settings`).
+- System metrics are collected with `psutil`. Missing sensors or I/O counters
+  fall back cleanly to `n/d`.
+- External data requires no API keys:
+  - Weather forecast: [Open-Meteo](https://open-meteo.com/) (refreshed every 10
+    min).
+  - Air quality & pollen: Open-Meteo Air Quality API (every 30 min).
+  - Electricity prices (PVPC): Red Eléctrica de España
+    ([`apidatos.ree.es`](https://apidatos.ree.es/)) (every 30 min + midnight
+    rollover).
 
 ## Development
 
-| Recipe           | Description                |
-| ---------------- | -------------------------- |
-| `just check`     | Lint and type check        |
-| `just lint`      | `ruff check`               |
-| `just typecheck` | `ty check`                 |
-| `just fmt`       | Format and fix with `ruff` |
-| `just run`       | Start the server and cast  |
+| Recipe           | Description                     |
+| ---------------- | ------------------------------- |
+| `just check`     | Lint, type check, and run tests |
+| `just lint`      | `ruff check`                    |
+| `just typecheck` | `ty check`                      |
+| `just test`      | `pytest`                        |
+| `just fmt`       | Format and fix with `ruff`      |
+| `just run`       | Start the server and cast       |
 
 ## Structure
 
 ```
 src/dashboard/
-├── __main__.py      # CLI
-├── cast.py          # Automatic casting with catt
-├── app.py           # FastAPI + WebSocket + metrics
-└── static/index.html
+├── __main__.py        # CLI
+├── app.py             # FastAPI + WebSocket + lifecycle
+├── cast.py            # Automatic casting with catt
+├── config.py          # Settings models + atomic JSON persistence
+├── external.py        # Open-Meteo weather/air + REE PVPC clients
+├── metrics.py         # psutil collector + sparkline history
+└── static/
+    ├── index.html     # TV dashboard
+    └── admin.html     # Settings & shutdown page
+tests/
+├── test_api.py
+├── test_config.py
+├── test_external.py
+└── test_metrics.py
 ```

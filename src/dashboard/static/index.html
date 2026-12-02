@@ -6,83 +6,584 @@
 <title>Dashboard</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #0d1117; color: #e6edf3;
-    font-family: system-ui, sans-serif; overflow: hidden; }
-  main { height: 100%; display: grid; gap: 2vmin; padding: 2vmin;
-    grid-template-columns: repeat(2, 1fr); grid-template-rows: auto; grid-auto-rows: 1fr; }
-  header { grid-column: 1 / -1; display: flex; justify-content: space-between;
-    align-items: baseline; font-size: 4vmin; }
-  #clock { font-size: 7vmin; font-weight: 600; }
+  html, body {
+    margin: 0; height: 100%; background: #0d1117; color: #e6edf3;
+    font-family: system-ui, sans-serif; overflow: hidden;
+  }
+  main {
+    height: 100%; display: flex; flex-direction: column; gap: 2vmin; padding: 2vmin;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 3.6vmin; flex-shrink: 0;
+  }
+  .header-left { display: flex; align-items: baseline; gap: 2vmin; }
+  .header-right { display: flex; align-items: baseline; gap: 2.5vmin; }
+  #page-nav {
+    display: inline-flex; align-items: center; gap: 1.2vmin;
+    font-size: 2.6vmin; color: #8b949e;
+  }
+  #page-dots { display: inline-flex; gap: 0.7vmin; font-size: 2vmin; }
+  .dot { color: #30363d; }
+  .dot.active { color: #58a6ff; }
+  #date { font-size: 3.2vmin; color: #8b949e; text-transform: capitalize; }
+  #clock { font-size: 6.2vmin; font-weight: 600; font-variant-numeric: tabular-nums; }
   [hidden] { display: none !important; }
-  .card { background: #161b22; border-radius: 2vmin; padding: 2.5vmin;
-    display: flex; flex-direction: column; justify-content: center; }
-  .card h2 { margin: 0 0 1vmin; font-size: 3vmin; color: #8b949e; font-weight: 500; }
-  .big { font-size: 11vmin; font-weight: 700; line-height: 1; }
-  .w-main { display: flex; align-items: center; gap: 3vmin; }
-  .icon { font-size: 18vmin; line-height: 1; }
-  #w-table { flex: 1; align-self: stretch; border-collapse: collapse; font-size: 3.2vmin; }
-  #w-table th { text-align: left; font-weight: 500; color: #8b949e; white-space: nowrap; }
-  #w-table td { text-align: right; font-weight: 600; white-space: nowrap; }
-  #w-table th, #w-table td { padding: 0 1vmin; border-bottom: 1px solid #30363d; }
-  #w-table tr:last-child th, #w-table tr:last-child td { border-bottom: 0; }
-  .detail-icon { font-size: 4.5vmin; vertical-align: middle; }
-  .sub { font-size: 3vmin; color: #8b949e; margin-top: 1vmin; }
-  .bar { height: 2vmin; background: #30363d; border-radius: 1vmin; margin-top: 2vmin; overflow: hidden; }
+
+  .page {
+    flex: 1; min-height: 0; display: grid; gap: 2vmin;
+    grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr;
+  }
+  .page.single { grid-template-columns: 1fr; }
+  .card {
+    background: #161b22; border-radius: 2vmin; padding: 2.2vmin 2.6vmin;
+    display: flex; flex-direction: column; justify-content: center; min-height: 0; min-width: 0;
+  }
+  .card.wide { grid-column: 1 / -1; }
+  .card h2 { margin: 0 0 1vmin; font-size: 2.8vmin; color: #8b949e; font-weight: 500; }
+  .big { font-size: 9.5vmin; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .sub { font-size: 2.6vmin; color: #8b949e; margin-top: 1vmin; }
+
+  .bar { height: 1.8vmin; background: #30363d; border-radius: 1vmin; margin-top: 1.6vmin; overflow: hidden; }
   .bar > div { height: 100%; width: 0; background: #2ea043; transition: width .5s, background .5s; }
-  #status { font-size: 2.5vmin; color: #f85149; }
+  .spark { width: 100%; height: 6.5vmin; margin-top: 1.2vmin; display: block; }
+
+  /* System card */
+  .sys-meta {
+    display: flex; justify-content: space-between; font-size: 2.7vmin;
+    padding-bottom: 1vmin; margin-bottom: 1vmin; border-bottom: 1px solid #30363d;
+    color: #e6edf3; font-variant-numeric: tabular-nums;
+  }
+  .sys-meta span b { color: #8b949e; font-weight: 500; }
+  .proc-cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2vmin; flex: 1; min-height: 0; }
+  .proc-box h3 { margin: 0 0 0.6vmin; font-size: 2.2vmin; color: #8b949e; font-weight: 500; }
+  .proc-table { width: 100%; border-collapse: collapse; font-size: 2.4vmin; table-layout: fixed; }
+  .proc-table td { padding: 0.45vmin 0; border-bottom: 1px solid #21262d; }
+  .proc-table tr:last-child td { border-bottom: 0; }
+  .proc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 1vmin; }
+  .proc-val { text-align: right; font-weight: 600; width: 7.5vmin; font-variant-numeric: tabular-nums; }
+
+  /* Disk & Net cards */
+  .io-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2vmin; margin-top: 2vmin; }
+  .io-box { background: #0d1117; border-radius: 1.4vmin; padding: 1.6vmin 2vmin; }
+  .io-label { font-size: 2.4vmin; color: #8b949e; }
+  .io-val { font-size: 4.5vmin; font-weight: 700; margin-top: 0.4vmin; font-variant-numeric: tabular-nums; }
+  .net-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2vmin; margin: 1vmin 0; }
+  .net-speed { font-size: 6.5vmin; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .c-down { color: #58a6ff; }
+  .c-up { color: #a371f7; }
+
+  /* Extended Weather */
+  .w-wrap { display: grid; grid-template-columns: 1.35fr 1fr; gap: 2.5vmin; align-items: center; flex: 1; min-height: 0; }
+  .w-left { display: flex; align-items: center; gap: 2.2vmin; min-width: 0; }
+  .w-hero { display: flex; flex-direction: column; align-items: center; min-width: 18vmin; }
+  .icon { font-size: 13vmin; line-height: 1; }
+  .w-desc { font-size: 2.4vmin; color: #8b949e; margin-top: 0.5vmin; text-align: center; }
+  .w-table { flex: 1; border-collapse: collapse; font-size: 2.5vmin; }
+  .w-table th { text-align: left; font-weight: 500; color: #8b949e; white-space: nowrap; }
+  .w-table td { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .w-table th, .w-table td { padding: 0.35vmin 0.8vmin; border-bottom: 1px solid #30363d; }
+  .w-table tr:last-child th, .w-table tr:last-child td { border-bottom: 0; }
+  .w-right { display: flex; flex-direction: column; gap: 1.4vmin; min-width: 0; }
+  .w-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1vmin; }
+  .w-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1vmin; }
+  .w-slot {
+    background: #0d1117; border-radius: 1.2vmin; padding: 0.9vmin 0.6vmin;
+    text-align: center; font-size: 2.2vmin;
+  }
+  .w-slot-t { color: #8b949e; font-size: 2vmin; }
+  .w-slot-i { font-size: 3.4vmin; line-height: 1.2; }
+  .w-slot-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .w-slot-r { color: #58a6ff; font-size: 1.9vmin; }
+
+  /* Air Quality */
+  .aqi-top { display: flex; align-items: center; gap: 2vmin; }
+  .aqi-badge {
+    font-size: 3vmin; font-weight: 600; padding: 0.7vmin 1.6vmin;
+    border-radius: 1.2vmin; color: #0d1117;
+  }
+  .poll-table { width: 100%; border-collapse: collapse; font-size: 2.5vmin; margin-top: 1.2vmin; }
+  .poll-table th { text-align: left; color: #8b949e; font-weight: 500; }
+  .poll-table td { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .poll-table th, .poll-table td { padding: 0.4vmin 0; border-bottom: 1px solid #21262d; }
+  .poll-table tr:last-child th, .poll-table tr:last-child td { border-bottom: 0; }
+
+  /* PVPC */
+  .pvpc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5vmin; }
+  .pvpc-unit { font-size: 3vmin; color: #8b949e; font-weight: 500; margin-left: 0.8vmin; }
+  .pvpc-stats { display: flex; justify-content: space-between; font-size: 2.3vmin; color: #8b949e; margin-top: 0.8vmin; }
+  .pvpc-stats b { color: #e6edf3; font-variant-numeric: tabular-nums; }
+  #pvpc-chart { width: 100%; height: 14vmin; margin-top: 1vmin; display: block; }
+
+  #status { font-size: 2.4vmin; color: #f85149; }
   #status.ok { color: #2ea043; }
+  #empty-msg {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    font-size: 3.5vmin; color: #8b949e;
+  }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <span>Madrid <span id="status">●</span></span>
-    <span id="clock">--:--:--</span>
-  </header>
-  <section class="card" id="card-cpu"><h2>CPU</h2><div class="big" id="cpu">--</div>
-    <div class="bar"><div id="cpu-bar"></div></div><div class="sub" id="cores"></div></section>
-  <section class="card" id="card-mem"><h2>Memoria</h2><div class="big" id="mem">--</div>
-    <div class="bar"><div id="mem-bar"></div></div><div class="sub" id="mem-detail"></div></section>
-  <section class="card" id="card-temp"><h2>Temperatura CPU</h2><div class="big" id="temp">--</div>
-    <div class="bar"><div id="temp-bar"></div></div></section>
-  <section class="card" id="card-weather"><h2>Tiempo en Madrid</h2>
-    <div class="w-main">
-      <span class="icon" id="w-icon"></span><span class="big" id="w-temp">--</span>
-      <table id="w-table">
-        <tr><th><span class="detail-icon">🌡️</span> Sensación</th><td id="w-feels">--</td></tr>
-        <tr><th><span class="detail-icon">⬇️</span> Mínima</th><td id="w-min">--</td></tr>
-        <tr><th><span class="detail-icon">⬆️</span> Máxima</th><td id="w-max">--</td></tr>
-        <tr><th><span class="detail-icon">💧</span> Humedad</th><td id="w-hum">--</td></tr>
-        <tr><th><span class="detail-icon">💨</span> Viento</th><td id="w-wind">--</td></tr>
-      </table>
+    <div class="header-left">
+      <span>Madrid <span id="status">●</span></span>
+      <span id="page-nav" hidden>
+        <span id="page-name"></span>
+        <span id="page-dots"></span>
+      </span>
     </div>
-    <div class="sub" id="w-desc"></div></section>
+    <div class="header-right">
+      <span id="date">--</span>
+      <span id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <div class="page" id="page-0" data-name="Rendimiento">
+    <section class="card" id="card-cpu">
+      <h2>CPU</h2>
+      <div class="big" id="cpu">--</div>
+      <div class="bar"><div id="cpu-bar"></div></div>
+      <svg class="spark" id="cpu-spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
+      <div class="sub" id="cores"></div>
+    </section>
+
+    <section class="card" id="card-mem">
+      <h2>Memoria</h2>
+      <div class="big" id="mem">--</div>
+      <div class="bar"><div id="mem-bar"></div></div>
+      <svg class="spark" id="mem-spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
+      <div class="sub" id="mem-detail"></div>
+    </section>
+
+    <section class="card" id="card-temp">
+      <h2>Temperatura CPU</h2>
+      <div class="big" id="temp">--</div>
+      <div class="bar"><div id="temp-bar"></div></div>
+      <svg class="spark" id="temp-spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
+      <div class="sub" id="temp-sub"></div>
+    </section>
+
+    <section class="card" id="card-system">
+      <h2>Sistema</h2>
+      <div class="sys-meta">
+        <span><b>Activo:</b> <span id="sys-uptime">--</span></span>
+        <span><b>Carga:</b> <span id="sys-load">--</span></span>
+      </div>
+      <div class="proc-cols">
+        <div class="proc-box">
+          <h3>Top CPU</h3>
+          <table class="proc-table" id="top-cpu"></table>
+        </div>
+        <div class="proc-box">
+          <h3>Top Memoria</h3>
+          <table class="proc-table" id="top-mem"></table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="page" id="page-1" data-name="Disco y Red" hidden>
+    <section class="card" id="card-disk">
+      <h2>Disco (/)</h2>
+      <div class="big" id="disk-pct">--</div>
+      <div class="bar"><div id="disk-bar"></div></div>
+      <div class="sub" id="disk-detail">--</div>
+      <div class="io-grid">
+        <div class="io-box"><div class="io-label">Lectura</div><div class="io-val" id="disk-read">--</div></div>
+        <div class="io-box"><div class="io-label">Escritura</div><div class="io-val" id="disk-write">--</div></div>
+      </div>
+    </section>
+
+    <section class="card" id="card-net">
+      <h2>Red</h2>
+      <div class="net-grid">
+        <div class="io-box"><div class="io-label">↓ Bajada</div><div class="net-speed c-down" id="net-down">--</div></div>
+        <div class="io-box"><div class="io-label">↑ Subida</div><div class="net-speed c-up" id="net-up">--</div></div>
+      </div>
+      <div class="sub" id="net-totals">--</div>
+      <div class="sub" id="net-ip">IP: --</div>
+    </section>
+  </div>
+
+  <div class="page" id="page-2" data-name="Madrid y Entorno" hidden>
+    <section class="card wide" id="card-weather">
+      <h2>Tiempo en Madrid</h2>
+      <div class="w-wrap">
+        <div class="w-left">
+          <div class="w-hero">
+            <span class="icon" id="w-icon"></span>
+            <span class="big" id="w-temp">--</span>
+            <span class="w-desc" id="w-desc"></span>
+          </div>
+          <table class="w-table">
+            <tr><th>Sensación</th><td id="w-feels">--</td></tr>
+            <tr><th>Mín / Máx</th><td id="w-minmax">--</td></tr>
+            <tr><th>Lluvia / UV</th><td id="w-rain-uv">--</td></tr>
+            <tr><th>Humedad</th><td id="w-hum">--</td></tr>
+            <tr><th>Viento</th><td id="w-wind">--</td></tr>
+            <tr><th>🌅 / 🌇</th><td id="w-sun">--</td></tr>
+          </table>
+        </div>
+        <div class="w-right">
+          <div class="w-strip" id="w-hourly"></div>
+          <div class="w-days" id="w-daily"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="card-air">
+      <h2>Calidad del aire y polen</h2>
+      <div class="aqi-top">
+        <span class="big" id="air-aqi">--</span>
+        <span class="aqi-badge" id="air-badge">--</span>
+      </div>
+      <table class="poll-table">
+        <tr><th>PM2.5</th><td id="air-pm25">--</td></tr>
+        <tr><th>PM10</th><td id="air-pm10">--</td></tr>
+        <tr><th>NO₂</th><td id="air-no2">--</td></tr>
+      </table>
+      <div class="sub" id="air-pollen">Polen: --</div>
+    </section>
+
+    <section class="card" id="card-pvpc">
+      <h2>Precio de la luz (PVPC)</h2>
+      <div class="pvpc-top">
+        <div><span class="big" id="pvpc-cur">--</span><span class="pvpc-unit">€/kWh</span></div>
+      </div>
+      <div class="pvpc-stats">
+        <span>Mín: <b id="pvpc-min">--</b></span>
+        <span>Media: <b id="pvpc-avg">--</b></span>
+        <span>Máx: <b id="pvpc-max">--</b></span>
+      </div>
+      <svg id="pvpc-chart" viewBox="0 0 240 84" preserveAspectRatio="none"></svg>
+    </section>
+  </div>
+
+  <div id="empty-msg" hidden>Sin tarjetas activas (configura en /admin)</div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const WMO = {0:["☀️","Despejado"],1:["🌤️","Mayormente despejado"],2:["⛅","Parcialmente nublado"],3:["☁️","Nublado"],
-  45:["🌫️","Niebla"],48:["🌫️","Niebla con escarcha"],51:["🌦️","Llovizna ligera"],53:["🌦️","Llovizna"],55:["🌧️","Llovizna intensa"],
-  61:["🌧️","Lluvia ligera"],63:["🌧️","Lluvia"],65:["🌧️","Lluvia fuerte"],71:["🌨️","Nieve ligera"],73:["🌨️","Nieve"],75:["❄️","Nieve fuerte"],
-  80:["🌦️","Chubascos"],81:["🌧️","Chubascos"],82:["⛈️","Chubascos fuertes"],95:["⛈️","Tormenta"],96:["⛈️","Tormenta con granizo"],99:["⛈️","Tormenta con granizo"]};
+const SVG_NS = "http://www.w3.org/2000/svg";
+const WMO = {
+  0: ["☀️", "Despejado"], 1: ["🌤️", "Mayormente despejado"], 2: ["⛅", "Parcialmente nublado"], 3: ["☁️", "Nublado"],
+  45: ["🌫️", "Niebla"], 48: ["🌫️", "Niebla con escarcha"], 51: ["🌦️", "Llovizna ligera"], 53: ["🌦️", "Llovizna"], 55: ["🌧️", "Llovizna intensa"],
+  61: ["🌧️", "Lluvia ligera"], 63: ["🌧️", "Lluvia"], 65: ["🌧️", "Lluvia fuerte"], 71: ["🌨️", "Nieve ligera"], 73: ["🌨️", "Nieve"], 75: ["❄️", "Nieve fuerte"],
+  80: ["🌦️", "Chubascos"], 81: ["🌧️", "Chubascos"], 82: ["⛈️", "Chubascos fuertes"], 95: ["⛈️", "Tormenta"], 96: ["⛈️", "Tormenta con granizo"], 99: ["⛈️", "Tormenta con granizo"]
+};
+const POLLEN_NAMES = {
+  gramineas: "Gramíneas", olivo: "Olivo", abedul: "Abedul",
+  aliso: "Aliso", artemisa: "Artemisa", ambrosia: "Ambrosia"
+};
+const PAGE_CARDS = [
+  ["cpu", "mem", "temp", "system"],
+  ["disk", "net"],
+  ["weather", "air", "pvpc"]
+];
+
 const gib = b => (b / 2**30).toFixed(1) + " GiB";
 const color = p => p < 60 ? "#2ea043" : p < 85 ? "#d29922" : "#f85149";
-function bar(id, p) { const e = $(id); e.style.width = Math.min(p, 100) + "%"; e.style.background = color(p); }
+const pvpcColor = p => p <= 0.12 ? "#2ea043" : p <= 0.20 ? "#d29922" : "#f85149";
+const fmtT = (c, u) => c == null ? "n/d" : (u === "F" ? c * 9 / 5 + 32 : c).toFixed(0) + "°" + u;
 
-setInterval(() => {
-  $("clock").textContent = new Date().toLocaleTimeString("es-ES", {timeZone: "Europe/Madrid"});
-}, 1000);
+function fmtRate(bps) {
+  if (bps == null) return "n/d";
+  if (bps < 1024) return bps.toFixed(0) + " B/s";
+  if (bps < 1024 * 1024) return (bps / 1024).toFixed(1) + " KB/s";
+  return (bps / (1024 * 1024)).toFixed(1) + " MB/s";
+}
 
-const fmtT = (c, u) => (u === "F" ? c * 9 / 5 + 32 : c).toFixed(0) + "°" + u;
+function fmtUptime(sec) {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return (d > 0 ? d + "d " : "") + h + "h " + m + "m";
+}
+
+function bar(id, p) {
+  const e = $(id);
+  const pct = Math.max(0, Math.min(p, 100));
+  e.style.width = pct + "%";
+  e.style.background = color(pct);
+}
+
+function drawSparkline(id, values, stroke, minVal = 0, maxVal = 100) {
+  const svg = $(id);
+  svg.replaceChildren();
+  const pts = [];
+  const raw = values || [];
+  const n = raw.length;
+  if (n === 0) return;
+  const span = Math.max(1, maxVal - minVal);
+  for (let i = 0; i < n; i++) {
+    const v = raw[i];
+    if (v == null) continue;
+    const x = n === 1 ? 100 : (i / (n - 1)) * 100;
+    const norm = Math.max(0, Math.min(1, (v - minVal) / span));
+    const y = 28 - norm * 24;
+    pts.push([x, y]);
+  }
+  if (pts.length === 0) return;
+  if (pts.length === 1) pts.unshift([0, pts[0][1]]);
+
+  const linePts = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const areaPts = `${pts[0][0].toFixed(1)},30 ${linePts} ${pts[pts.length - 1][0].toFixed(1)},30`;
+
+  const poly = document.createElementNS(SVG_NS, "polygon");
+  poly.setAttribute("points", areaPts);
+  poly.setAttribute("fill", stroke);
+  poly.setAttribute("fill-opacity", "0.18");
+  svg.appendChild(poly);
+
+  const line = document.createElementNS(SVG_NS, "polyline");
+  line.setAttribute("points", linePts);
+  line.setAttribute("fill", "none");
+  line.setAttribute("stroke", stroke);
+  line.setAttribute("stroke-width", "1.8");
+  line.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(line);
+}
+
+function renderProcTable(id, rows, key) {
+  const tbl = $(id);
+  tbl.replaceChildren();
+  for (const row of rows || []) {
+    const tr = document.createElement("tr");
+    const tdName = document.createElement("td");
+    tdName.className = "proc-name";
+    tdName.textContent = row.name;
+    const tdVal = document.createElement("td");
+    tdVal.className = "proc-val";
+    tdVal.textContent = row[key].toFixed(1) + "%";
+    tr.append(tdName, tdVal);
+    tbl.appendChild(tr);
+  }
+}
+
+function aqiInfo(aqi) {
+  if (aqi == null) return ["n/d", "#8b949e"];
+  if (aqi <= 20) return ["Buena", "#2ea043"];
+  if (aqi <= 40) return ["Aceptable", "#7ee787"];
+  if (aqi <= 60) return ["Moderada", "#d29922"];
+  if (aqi <= 80) return ["Mala", "#f0883e"];
+  if (aqi <= 100) return ["Muy mala", "#f85149"];
+  return ["Extrema", "#bc4c00"];
+}
+
+function renderWeatherSlots(w, u) {
+  const hWrap = $("w-hourly");
+  hWrap.replaceChildren();
+  for (const h of w.hourly || []) {
+    const [icon] = WMO[h.code] ?? ["❔"];
+    const slot = document.createElement("div");
+    slot.className = "w-slot";
+    const t = document.createElement("div"); t.className = "w-slot-t"; t.textContent = h.time;
+    const i = document.createElement("div"); i.className = "w-slot-i"; i.textContent = icon;
+    const v = document.createElement("div"); v.className = "w-slot-v"; v.textContent = fmtT(h.temp, u);
+    const r = document.createElement("div"); r.className = "w-slot-r";
+    r.textContent = h.rain_prob != null ? `💧${h.rain_prob}%` : "";
+    slot.append(t, i, v, r);
+    hWrap.appendChild(slot);
+  }
+
+  const dWrap = $("w-daily");
+  dWrap.replaceChildren();
+  for (const day of w.daily || []) {
+    const [icon] = WMO[day.code] ?? ["❔"];
+    const slot = document.createElement("div");
+    slot.className = "w-slot";
+    const dt = new Date(day.date + "T12:00:00");
+    const label = dt.toLocaleDateString("es-ES", { timeZone: "Europe/Madrid", weekday: "short" });
+    const t = document.createElement("div"); t.className = "w-slot-t"; t.textContent = label;
+    const i = document.createElement("div"); i.className = "w-slot-i"; i.textContent = icon;
+    const v = document.createElement("div"); v.className = "w-slot-v";
+    v.textContent = `${fmtT(day.min, u)} / ${fmtT(day.max, u)}`;
+    const r = document.createElement("div"); r.className = "w-slot-r";
+    r.textContent = day.rain_prob != null ? `💧${day.rain_prob}%` : "";
+    slot.append(t, i, v, r);
+    dWrap.appendChild(slot);
+  }
+}
+
+function renderPvpcChart(pvpc) {
+  const svg = $("pvpc-chart");
+  svg.replaceChildren();
+  const hours = pvpc.hours || [];
+  if (hours.length === 0) return;
+
+  const maxP = Math.max(0.25, ...hours.map(h => h.price));
+  const n = hours.length;
+  const step = 240 / n;
+  const barW = Math.max(4, step - 2);
+
+  hours.forEach((h, idx) => {
+    const barH = Math.max(4, (h.price / maxP) * 62);
+    const x = idx * step + 1;
+    const y = 68 - barH;
+    const isNow = h.hour === pvpc.current_hour;
+
+    const rect = document.createElementNS(SVG_NS, "rect");
+    rect.setAttribute("x", x.toFixed(1));
+    rect.setAttribute("y", y.toFixed(1));
+    rect.setAttribute("width", barW.toFixed(1));
+    rect.setAttribute("height", barH.toFixed(1));
+    rect.setAttribute("rx", "1.2");
+    rect.setAttribute("fill", pvpcColor(h.price));
+    rect.setAttribute("fill-opacity", isNow ? "1" : "0.6");
+    if (isNow) {
+      rect.setAttribute("stroke", "#e6edf3");
+      rect.setAttribute("stroke-width", "1.4");
+    }
+    svg.appendChild(rect);
+
+    if (h.hour % 6 === 0 || h.hour === 23) {
+      const txt = document.createElementNS(SVG_NS, "text");
+      txt.setAttribute("x", (x + barW / 2).toFixed(1));
+      txt.setAttribute("y", "81");
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("fill", isNow ? "#e6edf3" : "#8b949e");
+      txt.setAttribute("font-size", "8");
+      txt.textContent = String(h.hour).padStart(2, "0");
+      svg.appendChild(txt);
+    }
+  });
+}
+
+let enabledPages = [0, 1, 2];
+let shownPage = 0;
+let rotTimer = null;
+let rotSig = "";
+
+function showPage(idx) {
+  shownPage = idx;
+  for (let p = 0; p < 3; p++) $("page-" + p).hidden = (p !== idx);
+
+  const nav = $("page-nav");
+  if (enabledPages.length > 1) {
+    nav.hidden = false;
+    $("page-name").textContent = $("page-" + idx).dataset.name;
+    const dots = $("page-dots");
+    dots.replaceChildren();
+    for (const p of enabledPages) {
+      const s = document.createElement("span");
+      s.className = "dot" + (p === idx ? " active" : "");
+      s.textContent = "●";
+      dots.appendChild(s);
+    }
+  } else {
+    nav.hidden = true;
+  }
+  $("empty-msg").hidden = enabledPages.length > 0;
+}
+
+function updatePages(s) {
+  const cards = s.cards;
+  enabledPages = [];
+  for (let p = 0; p < 3; p++) {
+    let visibleCount = 0;
+    for (const k of PAGE_CARDS[p]) {
+      const vis = Boolean(cards[k]);
+      $("card-" + k).hidden = !vis;
+      if (vis) visibleCount++;
+    }
+    $("page-" + p).classList.toggle("single", visibleCount === 1);
+    if (visibleCount > 0) enabledPages.push(p);
+  }
+
+  if (enabledPages.length === 0) {
+    if (rotTimer) { clearInterval(rotTimer); rotTimer = null; }
+    rotSig = "";
+    showPage(-1);
+    return;
+  }
+
+  const sig = `${s.rotation_enabled}|${s.rotation_seconds}|${s.active_page}|${enabledPages.join(",")}`;
+  if (sig === rotSig) return;
+  rotSig = sig;
+
+  if (rotTimer) { clearInterval(rotTimer); rotTimer = null; }
+
+  if (!s.rotation_enabled || enabledPages.length === 1) {
+    const target = enabledPages.includes(s.active_page) ? s.active_page : enabledPages[0];
+    showPage(target);
+    return;
+  }
+
+  if (!enabledPages.includes(shownPage)) showPage(enabledPages[0]);
+  else showPage(shownPage);
+
+  rotTimer = setInterval(() => {
+    if (enabledPages.length <= 1) return;
+    const pos = enabledPages.indexOf(shownPage);
+    const next = enabledPages[(pos + 1) % enabledPages.length];
+    showPage(next);
+  }, s.rotation_seconds * 1000);
+}
+
+function updateClock() {
+  const now = new Date();
+  $("clock").textContent = now.toLocaleTimeString("es-ES", { timeZone: "Europe/Madrid" });
+  $("date").textContent = now.toLocaleDateString("es-ES", {
+    timeZone: "Europe/Madrid", weekday: "short", day: "numeric", month: "short"
+  });
+}
+updateClock();
+setInterval(updateClock, 1000);
 
 function render(d) {
   const u = d.settings.units;
-  for (const [k, v] of Object.entries(d.settings.cards)) $("card-" + k).hidden = !v;
-  $("cpu").textContent = d.cpu.toFixed(0) + "%"; bar("cpu-bar", d.cpu);
-  $("cores").textContent = d.cpu_per_core.length + " núcleos · máx " + Math.max(...d.cpu_per_core).toFixed(0) + "%";
-  $("mem").textContent = d.mem_percent.toFixed(0) + "%"; bar("mem-bar", d.mem_percent);
+  updatePages(d.settings);
+
+  // Page 0: CPU, Mem, Temp, System
+  $("cpu").textContent = d.cpu.toFixed(0) + "%";
+  bar("cpu-bar", d.cpu);
+  drawSparkline("cpu-spark", d.history?.cpu, color(d.cpu), 0, 100);
+  const maxCore = d.cpu_per_core.length ? Math.max(...d.cpu_per_core).toFixed(0) : 0;
+  $("cores").textContent = d.cpu_per_core.length + " núcleos · máx " + maxCore + "%";
+
+  $("mem").textContent = d.mem_percent.toFixed(0) + "%";
+  bar("mem-bar", d.mem_percent);
+  drawSparkline("mem-spark", d.history?.mem, color(d.mem_percent), 0, 100);
   $("mem-detail").textContent = gib(d.mem_used) + " / " + gib(d.mem_total);
-  if (d.temp == null) { $("temp").textContent = "n/d"; }
-  else { $("temp").textContent = fmtT(d.temp, u); bar("temp-bar", d.temp); }
+
+  if (d.temp == null) {
+    $("temp").textContent = "n/d";
+    $("temp-sub").textContent = "Sin sensores";
+    drawSparkline("temp-spark", [], "#8b949e", 25, 95);
+  } else {
+    $("temp").textContent = fmtT(d.temp, u);
+    const tempPct = Math.max(0, Math.min(100, ((d.temp - 25) / 70) * 100));
+    bar("temp-bar", tempPct);
+    drawSparkline("temp-spark", d.history?.temp, color(tempPct), 25, 95);
+    $("temp-sub").textContent = "Rango 25–95 °C";
+  }
+
+  if (d.system) {
+    $("sys-uptime").textContent = fmtUptime(d.system.uptime);
+    $("sys-load").textContent = d.system.load ? d.system.load.map(v => v.toFixed(2)).join(" · ") : "n/d";
+    renderProcTable("top-cpu", d.system.top_cpu, "cpu");
+    renderProcTable("top-mem", d.system.top_mem, "mem");
+  }
+
+  // Page 1: Disk & Net
+  if (d.disk) {
+    $("disk-pct").textContent = d.disk.percent.toFixed(0) + "%";
+    bar("disk-bar", d.disk.percent);
+    $("disk-detail").textContent = `${gib(d.disk.used)} / ${gib(d.disk.total)} · ${gib(d.disk.free)} libre`;
+    $("disk-read").textContent = fmtRate(d.disk.read_bps);
+    $("disk-write").textContent = fmtRate(d.disk.write_bps);
+  }
+
+  if (d.net) {
+    $("net-down").textContent = fmtRate(d.net.recv_bps);
+    $("net-up").textContent = fmtRate(d.net.sent_bps);
+    $("net-totals").textContent = d.net.bytes_recv != null
+      ? `Total: ↓ ${gib(d.net.bytes_recv)} · ↑ ${gib(d.net.bytes_sent)}`
+      : "Total: n/d";
+    $("net-ip").textContent = "IP local: " + d.net.ip;
+  }
+
+  // Page 2: Weather, Air, PVPC
   const w = d.weather;
   if (w) {
     $("w-temp").textContent = fmtT(w.temp, u);
@@ -90,10 +591,49 @@ function render(d) {
     $("w-icon").textContent = icon;
     $("w-desc").textContent = desc;
     $("w-feels").textContent = fmtT(w.feels, u);
-    $("w-min").textContent = fmtT(w.min, u);
-    $("w-max").textContent = fmtT(w.max, u);
+    $("w-minmax").textContent = `${fmtT(w.min, u)} / ${fmtT(w.max, u)}`;
+    const rainTxt = w.rain_prob != null ? w.rain_prob + "%" : "n/d";
+    const uvTxt = w.uv != null ? w.uv.toFixed(1) : "n/d";
+    $("w-rain-uv").textContent = `${rainTxt} · UV ${uvTxt}`;
     $("w-hum").textContent = w.humidity + "%";
     $("w-wind").textContent = w.wind.toFixed(0) + " km/h";
+    $("w-sun").textContent = `${w.sunrise ?? "--"} / ${w.sunset ?? "--"}`;
+    renderWeatherSlots(w, u);
+  }
+
+  const air = d.air;
+  if (air) {
+    $("air-aqi").textContent = air.aqi != null ? String(air.aqi) : "n/d";
+    const [label, bg] = aqiInfo(air.aqi);
+    $("air-badge").textContent = label;
+    $("air-badge").style.background = bg;
+    $("air-pm25").textContent = air.pm2_5 != null ? air.pm2_5.toFixed(1) + " µg/m³" : "n/d";
+    $("air-pm10").textContent = air.pm10 != null ? air.pm10.toFixed(1) + " µg/m³" : "n/d";
+    $("air-no2").textContent = air.no2 != null ? air.no2.toFixed(1) + " µg/m³" : "n/d";
+    const activePollen = Object.entries(air.pollen || {})
+      .filter(([, val]) => val != null && val > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([k, v]) => `${POLLEN_NAMES[k] ?? k} ${v.toFixed(0)}`);
+    $("air-pollen").textContent = activePollen.length
+      ? "Polen: " + activePollen.join(" · ") + " gr/m³"
+      : "Polen: sin actividad";
+  }
+
+  const pvpc = d.pvpc;
+  if (pvpc) {
+    const curEl = $("pvpc-cur");
+    if (pvpc.current != null) {
+      curEl.textContent = pvpc.current.toFixed(3);
+      curEl.style.color = pvpcColor(pvpc.current);
+    } else {
+      curEl.textContent = "n/d";
+      curEl.style.color = "#e6edf3";
+    }
+    $("pvpc-min").textContent = `${pvpc.min.toFixed(3)} (${String(pvpc.min_hour).padStart(2, "0")}h)`;
+    $("pvpc-avg").textContent = pvpc.avg.toFixed(3);
+    $("pvpc-max").textContent = `${pvpc.max.toFixed(3)} (${String(pvpc.max_hour).padStart(2, "0")}h)`;
+    renderPvpcChart(pvpc);
   }
 }
 
